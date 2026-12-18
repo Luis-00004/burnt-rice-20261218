@@ -31,11 +31,41 @@ ENTRY = (
 )
 
 
+def check_steps(text: str) -> list[str]:
+    """Return the 3 step bodies, asserting order and no missing rescue.
+
+    Each step must carry its mechanism, in order: (1) lift clean top
+    rice to a cold plate leaving a buffer over the crust, (2) spread
+    thin and uncovered so smoky steam vents, (3) rest halved onion
+    cut-side down to absorb burnt smell. A missing keyword means a
+    step was dropped or reordered, which would break the rescue.
+    """
+    parts = re.split(r"(?:^|\s)([123])\.\s", text)
+    # re.split with one group yields ['', '1', body1, '2', body2, ...]
+    labels = parts[1::2]
+    bodies = [body.strip() for body in parts[2::2]]
+    assert labels == ["1", "2", "3"], (
+        f"step order broken: expected ['1', '2', '3'], found {labels}"
+    )
+    assert len(bodies) == 3 and all(bodies), f"empty step in {bodies!r}"
+    required = [
+        ("cold plate", "buffer", "crust"),
+        ("spread thin", "uncovered", "steam escapes"),
+        ("onion", "cut-side down", "absorb", "burnt smell"),
+    ]
+    for number, (body, keywords) in enumerate(zip(bodies, required), start=1):
+        lowered = body.lower()
+        missing = [word for word in keywords if word not in lowered]
+        assert not missing, f"step {number} missing {missing}: {body!r}"
+    return bodies
+
+
 def self_check(text: str) -> None:
     """Assert the kit constraints: 1-280 chars, exactly 3 numbered steps."""
     assert 1 <= len(text) <= 280, f"entry length {len(text)} outside 1-280"
-    steps = re.findall(r"(?:^|\s)([123])\.\s", text)
-    assert steps == ["1", "2", "3"], f"expected steps 1, 2, 3; found {steps}"
+    assert text == text.strip(), "entry must not have leading/trailing whitespace"
+    assert "  " not in text, "entry must use single spaces (byte-exact output)"
+    check_steps(text)
 
 
 def main() -> None:
